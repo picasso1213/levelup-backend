@@ -37,6 +37,19 @@ class SeguridadIntegracionTest {
         return JsonPath.read(cuerpo, "$.token");
     }
 
+        private String obtenerRefresh(String correo) throws Exception {
+        String cuerpo = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson(correo, CLAVE)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(cuerpo, "$.refreshToken");
+    }
+
+    private String refreshJson(String token) {
+        return "{\"refreshToken\":\"" + token + "\"}";
+    }
+
     @Test
     void productosSonPublicosYHaySeis() throws Exception {
         mockMvc.perform(get("/api/v1/productos"))
@@ -112,4 +125,66 @@ class SeguridadIntegracionTest {
                 .andExpect(jsonPath("$.usuario.rol").value("CLIENTE"))
                 .andExpect(jsonPath("$.conReferido").value(false));
     }
+
+        @Test
+    void refreshConRefreshTokenValidoDevuelvePar​NuevoYElMismoUsuario() throws Exception {
+        String refresh = obtenerRefresh("vendedor@levelup.cl");
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshJson(refresh)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token", notNullValue()))
+                .andExpect(jsonPath("$.refreshToken", notNullValue()))
+                .andExpect(jsonPath("$.usuario.correo").value("vendedor@levelup.cl"))
+                .andExpect(jsonPath("$.usuario.rol").value("VENDEDOR"));
+    }
+
+    @Test
+    void tokenRenovadoSirveParaLlamarEndpointsProtegidos() throws Exception {
+        String refresh = obtenerRefresh("cliente@gmail.com");
+        String cuerpo = mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshJson(refresh)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String nuevo = JsonPath.read(cuerpo, "$.token");
+        mockMvc.perform(get("/api/v1/usuarios/me").header("Authorization", "Bearer " + nuevo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correo").value("cliente@gmail.com"));
+    }
+
+    @Test
+    void unAccessTokenNoSirveComoRefreshToken() throws Exception {
+        String access = obtenerToken("cliente@gmail.com");
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshJson(access)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unRefreshTokenNoSirveComoAccessToken() throws Exception {
+        String refresh = obtenerRefresh("cliente@gmail.com");
+        mockMvc.perform(get("/api/v1/usuarios/me").header("Authorization", "Bearer " + refresh))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshConTokenInvalidoDevuelve401() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refreshJson("token.invalido")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void refreshSinCuerpoValidoDevuelve400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+
+
 }
