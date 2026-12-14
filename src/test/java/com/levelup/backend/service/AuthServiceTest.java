@@ -129,4 +129,38 @@ class AuthServiceTest {
                 () -> servicio.login(new LoginRequest("ana@gmail.com", "mala")));
         assertEquals("Correo o contraseña incorrectos.", ex.getMessage());
     }
+
+        @Test
+    void renovarEmiteUnParNuevoParaElUsuarioDelRefreshToken() {
+        Usuario u = new Usuario();
+        u.setCorreo("ana@gmail.com");
+        when(jwtService.obtenerCorreoDeRefresh("refresh-valido")).thenReturn(Optional.of("ana@gmail.com"));
+        when(usuarioRepository.findByCorreoIgnoreCase("ana@gmail.com")).thenReturn(Optional.of(u));
+        when(jwtService.generarToken(u)).thenReturn("token-renovado");
+        when(jwtService.generarRefreshToken(u)).thenReturn("refresh-renovado");
+
+        AuthResponse resp = servicio.renovar("refresh-valido");
+
+        assertEquals("token-renovado", resp.token());
+        assertEquals("refresh-renovado", resp.refreshToken());
+        assertEquals("ana@gmail.com", resp.usuario().correo());
+        assertFalse(resp.conReferido());
+    }
+
+    @Test
+    void renovarConRefreshTokenInvalidoLanzaCredencialesInvalidas() {
+        when(jwtService.obtenerCorreoDeRefresh("basura")).thenReturn(Optional.empty());
+
+        assertThrows(BadCredentialsException.class, () -> servicio.renovar("basura"));
+        verify(jwtService, never()).generarToken(any(Usuario.class));
+    }
+
+    @Test
+    void renovarConUsuarioInexistenteLanzaCredencialesInvalidas() {
+        when(jwtService.obtenerCorreoDeRefresh("refresh-huerfano")).thenReturn(Optional.of("fantasma@gmail.com"));
+        when(usuarioRepository.findByCorreoIgnoreCase("fantasma@gmail.com")).thenReturn(Optional.empty());
+
+        assertThrows(BadCredentialsException.class, () -> servicio.renovar("refresh-huerfano"));
+        verify(jwtService, never()).generarToken(any(Usuario.class));
+    }
 }

@@ -95,7 +95,7 @@ public class AuthService {
 
         Usuario guardado = usuarioRepository.save(usuario);
         String token = jwtService.generarToken(guardado);
-        return new AuthResponse(token, usuarioMapper.aDto(guardado), conReferido);
+        return new AuthResponse(token, jwtService.generarRefreshToken(guardado), usuarioMapper.aDto(guardado), conReferido);
     }
 
     @Transactional(readOnly = true)
@@ -107,8 +107,22 @@ public class AuthService {
             throw new BadCredentialsException(mensaje);
         }
         String token = jwtService.generarToken(usuario);
-        return new AuthResponse(token, usuarioMapper.aDto(usuario), false);
+        return new AuthResponse(token, jwtService.generarRefreshToken(usuario), usuarioMapper.aDto(usuario), false);
     }
+
+        /**
+     * Renovación con refresh token: se valida que sea un refresh vigente (un access token no sirve),
+     * se vuelve a leer el usuario en la BD (rol actual, cuenta no eliminada) y se emite un par nuevo.
+     */
+    @Transactional(readOnly = true)
+    public AuthResponse renovar(String refreshToken) {
+        String correo = jwtService.obtenerCorreoDeRefresh(refreshToken)
+                .orElseThrow(() -> new BadCredentialsException("La sesión ya no es válida."));
+        Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(correo)
+                .orElseThrow(() -> new BadCredentialsException("La sesión ya no es válida."));
+        return new AuthResponse(jwtService.generarToken(usuario), jwtService.generarRefreshToken(usuario),
+                usuarioMapper.aDto(usuario), false);
+    }   
 
     private String generarCodigoUnico(String nombre, String apellidos) {
         String codigo;
