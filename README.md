@@ -5,6 +5,19 @@ productos, categorías, usuarios con roles, boletas de compra y el programa de p
 autenticación es stateless con JWT y los datos se guardan en MySQL. El frontend React consume esta API
 bajo el prefijo `/api/v1`.
 
+## Inicio rápido
+
+Requisito: **Java 17 o superior** (`java -version`). No hace falta instalar Maven.
+
+Sin MySQL (datos de ejemplo en memoria):
+
+    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
+
+Con MySQL (XAMPP encendido, usuario root sin contraseña): `.\mvnw.cmd spring-boot:run`.
+Si tu MySQL tiene contraseña: `$env:DB_PASSWORD="tu-clave"` antes del comando.
+
+API: http://localhost:8082/api/v1 · Swagger: http://localhost:8082/swagger-ui.html
+
 
 ## Variables de entorno
 
@@ -31,13 +44,13 @@ Este proyecto **no incluye `mvnw`**. Opciones:
 2. Con Maven instalado: `mvn spring-boot:run`
 3. Si quieres generar el wrapper: `mvn wrapper:wrapper` (después podrás usar `./mvnw spring-boot:run`).
 
-Con `MySQL` encendido, la API queda en <http://localhost:8080>. Al primer arranque se crean las tablas y los
+Con `MySQL` encendido, la API queda en <http://localhost:8082>. Al primer arranque se crean las tablas y los
 datos iniciales (6 productos, sus categorías y 3 usuarios demo; cada tabla se llena solo si está vacía).
 Para desactivar los datos iniciales usa `app.seed.enabled=false`.
 
 ## Swagger
 
-Documentación interactiva en <http://localhost:8080/swagger-ui.html>.
+Documentación interactiva en <http://localhost:8082/swagger-ui.html>.
 
 Para probar endpoints protegidos: haz `POST /api/v1/auth/login`, copia el valor de `token`, pulsa el botón
 **Authorize** y pega el JWT **sin** escribir la palabra `Bearer`.
